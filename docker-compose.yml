@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  xosint:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: xosint-container
+    image: xosint:latest
+
+    # Interactive mode for CLI usage
+    stdin_open: true
+    tty: true
+
+    # Volume mounts for data persistence
+    volumes:
+      # Mount current directory for access to files
+      - .:/app
+      # Persist spacy models
+      - spacy-models:/root/spacy_models
+      # Persist cache
+      - xosint-cache:/root/.cache
+
+    # Environment variables
+    environment:
+      - PYTHONUNBUFFERED=1
+      # Add your API keys here (or use .env file)
+      # - SHODAN_API_KEY=${SHODAN_API_KEY}
+      # - HUNTER_API_KEY=${HUNTER_API_KEY}
+      # - OPENCAGE_API_KEY=${OPENCAGE_API_KEY}
+      # - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      # - NUMVERIFY_API_KEY=${NUMVERIFY_API_KEY}
+      # - VONAGE_API_KEY=${VONAGE_API_KEY}
+
+    # Port mappings (if using Flask interface)
+    ports:
+      - "5000:5000"
+
+    # Network
+    networks:
+      - xosint-network
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+volumes:
+  spacy-models:
+    driver: local
+  xosint-cache:
+    driver: local
+
+networks:
+  xosint-network:
+    driver: bridge
