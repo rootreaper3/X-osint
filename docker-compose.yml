@@ -50,6 +50,27 @@ services:
           cpus: '1'
           memory: 1G
 
+  # Web lab: case board + live passive lookups at http://localhost:8080
+  lab:
+    image: xosint:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: xosint-lab
+    command: ["python", "-u", "lab/server.py"]
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LAB_HOST=0.0.0.0
+      - LAB_PORT=8080
+    ports:
+      # bound to localhost only - not exposed to your network
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./lab:/app/lab
+    restart: unless-stopped
+    networks:
+      - xosint-network
+
 volumes:
   spacy-models:
     driver: local

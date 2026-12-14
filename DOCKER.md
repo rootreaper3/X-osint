@@ -360,3 +360,30 @@ For issues or questions:
 ## License
 
 This Docker setup follows the same license as X-OSINT.
+
+## X-osint Lab (web workbench)
+
+A browser workbench with a case board, pivots to public sources, IOC extractor, email header analyser, EXIF/hash reader, decoder, dork builder, report export — and **live passive lookups** run by a small Flask API.
+
+```bash
+docker compose up -d --build lab     # or: make lab
+# open http://localhost:8080
+```
+
+Without Docker: `pip install flask requests && python3 lab/server.py`
+
+Live lookups (all passive — no port scanning, no SMTP probing):
+
+| Endpoint | What it returns |
+|---|---|
+| `/api/dns?q=example.com` | A, AAAA, CNAME, MX, NS, TXT, SOA, CAA via DNS-over-HTTPS |
+| `/api/mail?q=example.com` | MX, SPF, DMARC policy, common DKIM selectors, findings |
+| `/api/rdap?q=example.com` or IP | Registrar/owner, dates, domain age, nameservers |
+| `/api/crtsh?q=example.com` | Subdomains from certificate transparency |
+| `/api/tls?q=example.com` | Certificate subject, issuer, expiry, SANs |
+| `/api/http?q=example.com` | Redirect chain, title, server, security headers |
+| `/api/wayback?q=example.com` | Archive history by year, first capture |
+| `/api/ip?q=1.1.1.1` | Reverse DNS, ASN/org, geo |
+| `/api/github?q=user` | Public GitHub profile |
+
+The port is bound to `127.0.0.1` only. The HTTP/TLS lookups refuse private and loopback addresses. Case data stays in your browser (use Report → JSON backup to move it). Only investigate targets you own or are authorised to assess.

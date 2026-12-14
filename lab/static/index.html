@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OSINT lab</title>
+<meta name="claude:search" content="A browser-based open-source intelligence workbench. You open a case, add entities such as domains, IPs, emails, usernames, URLs, hashes and organisations, then launch pivots to public lookup services, extract indicators from pasted text, analyse email headers, read image metadata, hash files, decode strings, build search dorks, keep a timeline and copy a finished report. Styled like a metro map with coloured lines on white. Similar to OSINT Framework or a recon notebook.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef0f3);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e6ea,#262b35);--card:light-dark(#f6f7f9,#161a22);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+pre,.scroll{overflow-x:auto}code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--bg);border:2px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+textarea{min-height:150px;font-family:"JetBrains Mono",monospace;font-size:14px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+button.p{background:var(--ink);color:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:6px solid var(--ink)}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px 0 14px}
+.top h1{font-size:clamp(30px,5vw,48px)}
+.top p{margin:4px 0 0;color:var(--mute)}
+.metro{display:flex;gap:0;height:10px}.metro i{flex:1}
+nav{display:flex;gap:4px;overflow-x:auto;padding:10px 0}
+nav a{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;text-decoration:none;color:var(--ink);font-weight:600;border:2px solid transparent}
+nav a b{width:14px;height:14px;border-radius:50%;border:3px solid var(--c);background:var(--bg)}
+nav a[aria-current]{border-color:var(--c)}nav a[aria-current] b{background:var(--c)}
+.casebar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;padding-bottom:14px}
+@media(max-width:640px){.casebar{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <div class="metro" aria-hidden="true"><i style="background:var(--red)"></i><i style="background:var(--blue)"></i><i style="background:var(--amber)"></i><i style="background:var(--green)"></i></div>
+  <div class="wrap">
+    <div class="top">
+      <div><h1>OSINT lab</h1><p>Case board, pivots and offline analysers in one page. Public sources only.</p></div>
+      <div id="stats" class="mono"></div>
+    </div>
+    <div class="casebar">
+      <input id="caseName" aria-label="Case name" placeholder="Case name">
+      <input id="caseScope" aria-label="Scope and authorisation" placeholder="Scope / authorisation (e.g. own domains, client engagement #, pentest RoE)">
+    </div>
+    <nav id="nav"></nav>
+  </div>
+</header>
+
+<style>
+main{padding:22px 0 60px}
+section.v{display:none}section.v.on{display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>input,.row>select{flex:1 1 180px;width:auto}
+h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:6px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:70ch}
+.card{background:var(--card);border-radius:12px;padding:16px}
+.ent{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:3px 9px;border-radius:12px;color:#fff;background:var(--c,#555)}
+.ent .val{font-family:"JetBrains Mono",monospace;font-size:14px;overflow-wrap:anywhere}
+.ent .note{color:var(--mute);font-size:14px}
+.ent button{min-height:36px;padding:0 10px;font-size:14px}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.links a{display:block;padding:12px 14px;border-radius:10px;background:var(--card);color:var(--ink);text-decoration:none;border-left:6px solid var(--c);font-weight:600}
+.links a small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.links a:hover{outline:2px solid var(--c)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:800}
+.ok{color:var(--green);font-weight:800}.bad{color:var(--red);font-weight:800}.warn{color:#b47d00;font-weight:800}
+.empty{color:var(--mute);padding:18px 0}
+.drop{border:3px dashed var(--line);border-radius:12px;padding:28px;text-align:center;color:var(--mute)}
+.drop.over{border-color:var(--blue);color:var(--blue)}
+.small{font-size:13px;color:var(--mute)}
+.tl{border-left:6px solid var(--amber);margin-left:8px;padding-left:18px}
+.tl div{position:relative;padding:8px 0}.tl div::before{content:"";position:absolute;left:-29px;top:13px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:22px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<main class="wrap">
+
+<section class="v" id="v-case">
+  <div class="grid2">
+    <div>
+      <h2>Case board</h2>
+      <p class="lead">Add anything you find. Type is detected automatically; pick a pivot to jump to public lookups.</p>
+      <form id="addForm" class="row">
+        <input id="entVal" placeholder="example.com, 8.8.8.8, user@site.com, @handle…" aria-label="Entity value">
+        <select id="entType" aria-label="Type" style="flex:0 1 150px"></select>
+        <input id="entNote" placeholder="Note (optional)" aria-label="Note">
+        <button class="p" type="submit">Add</button>
+      </form>
+      <div class="row" style="margin-top:10px"><input id="filter" placeholder="Filter entities" aria-label="Filter"><button id="undo" type="button">Undo</button></div>
+      <div id="ents"></div>
+    </div>
+    <div>
+      <h2>Notes &amp; timeline</h2>
+      <p class="lead">Free notes save as you type. Timeline events sort by date.</p>
+      <textarea id="notes" aria-label="Case notes" placeholder="Hypotheses, leads, open questions…"></textarea>
+      <form id="evForm" class="row" style="margin-top:12px">
+        <input id="evDate" type="date" aria-label="Event date" style="flex:0 1 170px">
+        <input id="evText" placeholder="What happened (e.g. domain registered)" aria-label="Event">
+        <button type="submit">Add event</button>
+      </form>
+      <div id="tl" class="tl" style="margin-top:14px"></div>
+    </div>
+  </div>
+</section>
+
+<section class="v" id="v-pivot">
+  <h2>Pivot launcher</h2>
+  <p class="lead">Choose an entity (or type one) to open it in public sources. Links open in your browser; nothing is sent from this page.</p>
+  <div class="row"><select id="pvPick" aria-label="Pick case entity"></select><input id="pvVal" placeholder="…or type a value" aria-label="Value"><select id="pvType" aria-label="Type" style="flex:0 1 150px"></select></div>
+  <div id="pvOut" style="margin-top:18px"></div>
+</section>
+
+<section class="v" id="v-live">
+  <h2>Live lookups</h2>
+  <p class="lead" id="lvStatus">Passive lookups run by the X-osint Lab server: DNS, mail posture, RDAP/WHOIS, certificate transparency, TLS, HTTP fingerprint, Wayback history, IP and GitHub profile.</p>
+  <form id="lvForm" class="row"><select id="lvPick" aria-label="Pick case entity"></select><input id="lvVal" placeholder="Domain, IP, email, URL or GitHub username" aria-label="Value"><select id="lvType" aria-label="Type" style="flex:0 1 150px"></select><button class="p" type="submit">Run</button></form>
+  <div id="lvOut" style="margin-top:18px;display:grid;gap:14px"></div>
+</section>
+
+<section class="v" id="v-extract">
+  <h2>IOC extractor</h2>
+  <p class="lead">Paste a page, log, report or email body. It pulls out domains, IPs, emails, URLs and hashes, refangs defanged ones, and lets you add them to the case.</p>
+  <textarea id="exIn" placeholder="Paste text here"></textarea>
+  <div class="row" style="margin-top:10px"><button class="p" id="exRun">Extract</button><button id="exAdd">Add all to case</button><span id="exCount" class="small"></span></div>
+  <div id="exOut" class="scroll" style="margin-top:14px"></div>
+</section>
+
+<section class="v" id="v-headers">
+  <h2>Email header analyser</h2>
+  <p class="lead">Paste raw headers (“Show original” in Gmail, “View source” in Outlook). Shows the hop path, authentication results and sender mismatches.</p>
+  <textarea id="hdIn" placeholder="Received: from …"></textarea>
+  <div class="row" style="margin-top:10px"><button class="p" id="hdRun">Analyse</button></div>
+  <div id="hdOut" style="margin-top:14px"></div>
+</section>
+
+<section class="v" id="v-files">
+  <h2>File metadata &amp; hashing</h2>
+  <p class="lead">Drop an image or any file. Hashes are computed locally; for images, EXIF (camera, timestamps, GPS, software) is read in your browser. Files never leave your device.</p>
+  <label class="drop" id="drop" for="fileIn">Drop a file here or tap to choose<input id="fileIn" type="file" hidden></label>
+  <div id="fileOut" style="margin-top:14px"></div>
+</section>
+
+<section class="v" id="v-decode">
+  <h2>Decoder</h2>
+  <p class="lead">Transform strings you meet in the wild.</p>
+  <textarea id="dcIn" placeholder="Input"></textarea>
+  <div class="row" id="dcBtns" style="margin:10px 0"></div>
+  <textarea id="dcOut" placeholder="Output" readonly></textarea>
+  <div class="row" style="margin-top:8px"><button id="dcSwap">Use output as input</button><button id="dcCopy">Copy output</button></div>
+</section>
+
+<section class="v" id="v-dorks">
+  <h2>Dork builder</h2>
+  <p class="lead">Build search-engine queries for exposed files, subdomains and mentions of a target you are authorised to assess.</p>
+  <div class="row"><input id="dkT" placeholder="Target domain or name (e.g. example.com)" aria-label="Target"></div>
+  <div id="dkOut" class="links" style="margin-top:14px"></div>
+</section>
+
+<section class="v" id="v-report">
+  <h2>Report</h2>
+  <p class="lead">A Markdown report of the case: scope, entities, timeline and notes. Copy it into your doc, ticket or repo. Backup/restore moves the whole case as JSON.</p>
+  <div class="row" style="margin-bottom:10px"><button class="p" id="rpCopy">Copy report</button><button id="bkCopy">Copy JSON backup</button><button id="bkLoad">Restore from JSON</button><button id="reset">New case</button></div>
+  <textarea id="bkIn" placeholder="Paste a JSON backup here, then press Restore" style="display:none;margin-bottom:10px"></textarea>
+  <pre id="rpOut" class="card mono" style="white-space:pre-wrap"></pre>
+</section>
+
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc=encodeURIComponent;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1600)};
+const copy=async txt=>{try{await navigator.clipboard.writeText(txt);toast('Copied')}catch(e){toast('Copy blocked — select and copy manually')}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+const VIEWS=[['case','Case','var(--red)'],['pivot','Pivots','var(--blue)'],['live','Live','var(--red)'],['extract','Extract','var(--amber)'],['headers','Headers','var(--green)'],['files','Files','var(--red)'],['decode','Decode','var(--blue)'],['dorks','Dorks','var(--amber)'],['report','Report','var(--green)']];
+const TYPES={domain:['Domain','#0a5cff'],ip:['IP','#e6261f'],email:['Email','#00a05a'],username:['Username','#8a4dff'],url:['URL','#d97a00'],hash:['Hash','#444'],org:['Org','#0089a8']};
+
+const detect=v=>{v=v.trim();
+  if(/^https?:\/\//i.test(v))return'url';
+  if(/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v))return'email';
+  if(/^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/.test(v)||/^[0-9a-f:]+:[0-9a-f:]+$/i.test(v))return'ip';
+  if(/^([a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})$/i.test(v))return'hash';
+  if(/^@?[A-Za-z0-9_.-]{2,30}$/.test(v)&&!/\.[a-z]{2,}$/i.test(v))return'username';
+  if(/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(v))return'domain';
+  return'org'};
+
+// ---- pivot sources ----
+const S={
+ domain:[['crt.sh','Certificate transparency / subdomains',v=>`https://crt.sh/?q=%25.${enc(v)}`],['Wayback Machine','Archived snapshots',v=>`https://web.archive.org/web/*/${enc(v)}*`],['DNSDumpster','DNS map',v=>`https://dnsdumpster.com/`],['SecurityTrails','DNS history',v=>`https://securitytrails.com/domain/${enc(v)}/dns`],['ViewDNS reverse IP','Co-hosted sites',v=>`https://viewdns.info/reverseip/?host=${enc(v)}&t=1`],['who.is','WHOIS / RDAP',v=>`https://who.is/whois/${enc(v)}`],['ICANN Lookup','Registration data',v=>`https://lookup.icann.org/en/lookup?name=${enc(v)}`],['urlscan.io','Scans & screenshots',v=>`https://urlscan.io/search/#domain:${enc(v)}`],['VirusTotal','Reputation & relations',v=>`https://www.virustotal.com/gui/domain/${enc(v)}`],['Shodan','Exposed services',v=>`https://www.shodan.io/search?query=hostname%3A${enc(v)}`],['Censys','Hosts & certs',v=>`https://search.censys.io/search?resource=hosts&q=${enc(v)}`],['BuiltWith','Tech stack',v=>`https://builtwith.com/${enc(v)}`],['MXToolbox','MX / SPF / DMARC / blacklist',v=>`https://mxtoolbox.com/SuperTool.aspx?action=mx%3a${enc(v)}`],['Google: site','Indexed pages',v=>`https://www.google.com/search?q=site%3A${enc(v)}`]],
+ ip:[['Shodan','Open ports & banners',v=>`https://www.shodan.io/host/${enc(v)}`],['Censys','Host view',v=>`https://search.censys.io/hosts/${enc(v)}`],['ipinfo','ASN & geo',v=>`https://ipinfo.io/${enc(v)}`],['bgp.he.net','BGP / ASN',v=>`https://bgp.he.net/ip/${enc(v)}`],['AbuseIPDB','Abuse reports',v=>`https://www.abuseipdb.com/check/${enc(v)}`],['GreyNoise','Scanner noise',v=>`https://viz.greynoise.io/ip/${enc(v)}`],['VirusTotal','Reputation',v=>`https://www.virustotal.com/gui/ip-address/${enc(v)}`],['ViewDNS reverse IP','Domains on this IP',v=>`https://viewdns.info/reverseip/?host=${enc(v)}&t=1`],['AlienVault OTX','Threat pulses',v=>`https://otx.alienvault.com/indicator/ip/${enc(v)}`]],
+ email:[['Have I Been Pwned','Breach exposure',v=>`https://haveibeenpwned.com/account/${enc(v)}`],['Google exact','Public mentions',v=>`https://www.google.com/search?q=%22${enc(v)}%22`],['Domain → pivots','Check the mail domain',v=>`#pivot`],['MXToolbox','Mail domain records',v=>`https://mxtoolbox.com/SuperTool.aspx?action=mx%3a${enc(v.split('@')[1]||'')}`],['GitHub commits','Address in public code',v=>`https://github.com/search?q=${enc(v)}&type=commits`]],
+ username:[['WhatsMyName','Check ~600 sites',v=>`https://whatsmyname.app/?q=${enc(v.replace(/^@/,''))}`],['GitHub','Profile',v=>`https://github.com/${enc(v.replace(/^@/,''))}`],['X','Profile',v=>`https://x.com/${enc(v.replace(/^@/,''))}`],['Reddit','Profile',v=>`https://www.reddit.com/user/${enc(v.replace(/^@/,''))}`],['Keybase','Linked proofs',v=>`https://keybase.io/${enc(v.replace(/^@/,''))}`],['Google exact','Mentions',v=>`https://www.google.com/search?q=%22${enc(v.replace(/^@/,''))}%22`]],
+ url:[['urlscan.io','Scan result',v=>`https://urlscan.io/search/#${enc(v)}`],['VirusTotal','URL reputation',v=>`https://www.virustotal.com/gui/search/${enc(v)}`],['Wayback Machine','Snapshots',v=>`https://web.archive.org/web/*/${enc(v)}`],['Google Safe Browsing','Status',v=>`https://transparencyreport.google.com/safe-browsing/search?url=${enc(v)}`],['unshorten.me','Expand short link',v=>`https://unshorten.me/`]],
+ hash:[['VirusTotal','File report',v=>`https://www.virustotal.com/gui/file/${enc(v)}`],['MalwareBazaar','Sample info',v=>`https://bazaar.abuse.ch/browse.php?search=${enc(v)}`],['Hybrid Analysis','Sandbox',v=>`https://www.hybrid-analysis.com/search?query=${enc(v)}`],['AlienVault OTX','Pulses',v=>`https://otx.alienvault.com/indicator/file/${enc(v)}`]],
+ org:[['OpenCorporates','Company registries',v=>`https://opencorporates.com/companies?q=${enc(v)}`],['SEC EDGAR','US filings',v=>`https://efts.sec.gov/LATEST/search-index?q=%22${enc(v)}%22`],['Google News','Coverage',v=>`https://news.google.com/search?q=%22${enc(v)}%22`],['LinkedIn (Google)','Company & staff pages',v=>`https://www.google.com/search?q=site%3Alinkedin.com%2Fcompany+%22${enc(v)}%22`],['GitHub orgs','Code presence',v=>`https://github.com/search?q=${enc(v)}&type=users`],['Crunchbase','Funding & people',v=>`https://www.crunchbase.com/textsearch?q=${enc(v)}`]]
+};
+
+// ---- state ----
+const KEY='osintlab.v1';
+let st={name:'',scope:'',ents:[],events:[],notes:''},hist=[];
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.ents)st=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){};stats()};
+const snap=()=>{hist.push(JSON.stringify(st));if(hist.length>30)hist.shift()};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const addEnt=(val,type,note='')=>{val=val.trim();if(!val)return false;if(st.ents.some(e=>e.val.toLowerCase()===val.toLowerCase()))return false;st.ents.push({id:uid(),val,type:type||detect(val),note,ts:new Date().toISOString()});return true};
+
+const stats=()=>{const c={};st.ents.forEach(e=>c[e.type]=(c[e.type]||0)+1);$('#stats').textContent=`${st.ents.length} entities · ${st.events.length} events`};
+
+// ---- nav ----
+$('#nav').innerHTML=VIEWS.map(([k,l,c])=>`<a href="#${k}" style="--c:${c}"><b></b>${l}</a>`).join('');
+const route=()=>{const h=(location.hash||'#case').slice(1);const k=VIEWS.some(v=>v[0]===h)?h:'case';
+  document.querySelectorAll('section.v').forEach(s=>s.classList.toggle('on',s.id==='v-'+k));
+  document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+k));
+  if(k==='pivot')pvRender();if(k==='live')lvRender();if(k==='report')rpRender()};
+addEventListener('hashchange',route);
+
+// ---- case ----
+const typeOpts=(sel,auto)=>sel.innerHTML=(auto?'<option value="">Auto-detect</option>':'')+Object.entries(TYPES).map(([k,[l]])=>`<option value="${k}">${l}</option>`).join('');
+typeOpts($('#entType'),true);typeOpts($('#pvType'),false);
+$('#caseName').value=st.name;$('#caseScope').value=st.scope;$('#notes').value=st.notes;$('#evDate').value=today();
+$('#caseName').oninput=e=>{st.name=e.target.value;save()};
+$('#caseScope').oninput=e=>{st.scope=e.target.value;save()};
+$('#notes').oninput=e=>{st.notes=e.target.value;save()};
+
+const renderEnts=()=>{const f=$('#filter').value.toLowerCase();
+  const list=st.ents.filter(e=>!f||(e.val+' '+e.note+' '+e.type).toLowerCase().includes(f));
+  $('#ents').innerHTML=list.length?list.map(e=>{const[l,c]=TYPES[e.type]||['?','#555'];return`<div class="ent"><span class="tag" style="--c:${c}">${l}</span><div><div class="val">${esc(e.val)}</div>${e.note?`<div class="note">${esc(e.note)}</div>`:''}</div><div class="row"><button data-pv="${e.id}">Pivot</button><button data-del="${e.id}" aria-label="Delete ${esc(e.val)}">✕</button></div></div>`}).join(''):'<p class="empty">No entities yet. Add a domain, IP, email or handle above.</p>'};
+$('#ents').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){snap();st.ents=st.ents.filter(x=>x.id!==b.dataset.del);save();renderEnts()}
+  if(b.dataset.pv){pvSel=b.dataset.pv;location.hash='pivot'}};
+$('#addForm').onsubmit=e=>{e.preventDefault();snap();if(addEnt($('#entVal').value,$('#entType').value,$('#entNote').value)){$('#entVal').value='';$('#entNote').value='';save();renderEnts()}else toast('Empty or already in case')};
+$('#filter').oninput=renderEnts;
+$('#undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');st=JSON.parse(hist.pop());save();renderEnts();renderTl();toast('Undone')};
+
+const renderTl=()=>{const ev=[...st.events].sort((a,b)=>a.date.localeCompare(b.date));
+  $('#tl').innerHTML=ev.length?ev.map(x=>`<div><strong class="mono">${esc(x.date)}</strong> — ${esc(x.text)} <button data-ev="${x.id}" style="min-height:32px;padding:0 8px;font-size:13px" aria-label="Delete event">✕</button></div>`).join(''):'<p class="empty">No events yet.</p>'};
+$('#tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;snap();st.events=st.events.filter(x=>x.id!==b.dataset.ev);save();renderTl()};
+$('#evForm').onsubmit=e=>{e.preventDefault();const t=$('#evText').value.trim();if(!t)return;snap();st.events.push({id:uid(),date:$('#evDate').value||today(),text:t});$('#evText').value='';save();renderTl()};
+
+// ---- pivots ----
+let pvSel='';
+const pvRender=()=>{
+  $('#pvPick').innerHTML='<option value="">Pick from case…</option>'+st.ents.map(e=>`<option value="${e.id}" ${e.id===pvSel?'selected':''}>${esc(TYPES[e.type][0])}: ${esc(e.val)}</option>`).join('');
+  const ent=st.ents.find(e=>e.id===pvSel);
+  if(ent){$('#pvVal').value=ent.val;$('#pvType').value=ent.type}
+  pvLinks()};
+const pvLinks=()=>{const v=$('#pvVal').value.trim();const t=$('#pvType').value;
+  if(!v){$('#pvOut').innerHTML='<p class="empty">Enter or pick a value to see pivots.</p>';return}
+  const c=TYPES[t][1];
+  let html=`<div class="links" style="--c:${c}">`+S[t].map(([n,d,f])=>{const u=f(v);return u==='#pivot'?'':`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="--c:${c}">${esc(n)}<small>${esc(d)}</small></a>`}).join('')+'</div>';
+  if(t==='email'){const dom=v.split('@')[1];if(dom)html+=`<p style="margin-top:14px"><button id="pvDom">Pivot on mail domain ${esc(dom)}</button></p>`}
+  $('#pvOut').innerHTML=html;
+  const b=$('#pvDom');if(b)b.onclick=()=>{$('#pvVal').value=v.split('@')[1];$('#pvType').value='domain';pvSel='';$('#pvPick').value='';pvLinks()}};
+$('#pvPick').onchange=e=>{pvSel=e.target.value;pvRender()};
+$('#pvVal').oninput=()=>{pvSel='';$('#pvPick').value='';$('#pvType').value=detect($('#pvVal').value);pvLinks()};
+$('#pvType').onchange=pvLinks;
+
+// ---- live lookups (needs lab/server.py) ----
+const LIVE={domain:[['dns','DNS records'],['rdap','Registration (RDAP)'],['mail','Mail posture'],['crtsh','Subdomains (crt.sh)'],['tls','TLS certificate'],['http','HTTP fingerprint'],['wayback','Wayback history']],
+  ip:[['ip','IP info'],['rdap','Network owner (RDAP)']],email:[['mail','Mail posture of domain']],url:[['http','HTTP fingerprint'],['wayback','Wayback history']],username:[['github','GitHub profile']],hash:[],org:[]};
+let lvOnline=null,lvSel='';
+const lvCheck=async()=>{try{const r=await fetch('/api/health');lvOnline=r.ok}catch(e){lvOnline=false}
+  if(!lvOnline)$('#lvStatus').innerHTML='<span class="bad">Server not reachable.</span> Live lookups need the X-osint Lab server: run <code>docker compose up lab</code> (or <code>python lab/server.py</code>) and open <code>http://localhost:8080</code>. Everything else in the lab works without it.'};
+const lvRender=()=>{$('#lvPick').innerHTML='<option value="">Pick from case…</option>'+st.ents.map(e=>`<option value="${e.id}" ${e.id===lvSel?'selected':''}>${esc(TYPES[e.type][0])}: ${esc(e.val)}</option>`).join('');if(lvOnline===null)lvCheck()};
+typeOpts($('#lvType'),false);
+$('#lvPick').onchange=e=>{lvSel=e.target.value;const x=st.ents.find(y=>y.id===lvSel);if(x){$('#lvVal').value=x.val;$('#lvType').value=x.type}};
+$('#lvVal').oninput=()=>{lvSel='';$('#lvPick').value='';$('#lvType').value=detect($('#lvVal').value)};
+const kv=o=>`<table><tbody>${Object.entries(o).filter(([k,v])=>v!==null&&v!==undefined&&v!==''&&!(Array.isArray(v)&&!v.length)&&k!=='query').map(([k,v])=>`<tr><th>${esc(k.replace(/_/g,' '))}</th><td class="mono">${typeof v==='object'?esc(Array.isArray(v)&&v.every(x=>typeof x!=='object')?v.join(', '):JSON.stringify(v)):esc(v)}</td></tr>`).join('')}</tbody></table>`;
+const lvView={
+  dns:d=>{const rows=Object.entries(d.records).flatMap(([t,rs])=>rs.map(r=>[t,r.data,r.ttl]));return rows.length?`<div class="scroll"><table><thead><tr><th>Type</th><th>Value</th><th>TTL</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="mono">${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No records.</p>'},
+  mail:d=>(d.findings.length?'<ul>'+d.findings.map(f=>`<li class="warn">${esc(f)}</li>`).join('')+'</ul>':'<p class="ok">SPF and DMARC look sound.</p>')+kv({mx:d.mx,spf:d.spf,dmarc:d.dmarc,dkim_selectors_found:Object.keys(d.dkim_selectors_found)}),
+  crtsh:d=>`<p><strong>${d.count}</strong> unique names · first cert ${esc(d.first_cert||'–')} · latest ${esc(d.latest_cert||'–')}</p>${d.count?`<details><summary>Show subdomains</summary><pre class="mono" style="max-height:320px;overflow:auto">${esc(d.subdomains.join('\n'))}</pre></details>`:''}${kv({issuers:d.issuers})}`,
+  http:d=>`<p>${d.chain.map(c=>`<span class="mono">${esc(c.status)} ${esc(c.url)}</span>`).join(' → ')}</p>`+kv({title:d.title,server:d.server,powered_by:d.powered_by,generator:d.generator})+`<p>${Object.entries(d.security_headers).map(([k,v])=>`<span class="${v?'ok':'bad'}">${v?'✓':'✗'} ${esc(k)}</span>`).join(' · ')}</p>`,
+  tls:d=>d.verified?`<p class="${d.days_left<15?'bad':'ok'}">Valid · ${d.days_left} days left</p>`+kv({protocol:d.protocol,cipher:d.cipher,subject:d.subject.commonName,issuer:d.issuer.organizationName||d.issuer.commonName,not_before:d.not_before,not_after:d.not_after,san:d.san}):`<p class="bad">Certificate failed verification</p>`+kv(d)
+};
+const lvAdds={dns:d=>[...d.records.A,...d.records.AAAA].map(r=>[r.data,'ip','DNS A/AAAA of '+d.query]),crtsh:d=>d.subdomains.map(s=>[s,'domain','crt.sh']),rdap:d=>d.nameservers?d.nameservers.map(n=>[n.toLowerCase(),'domain','nameserver']):[]};
+$('#lvForm').onsubmit=async e=>{e.preventDefault();let v=$('#lvVal').value.trim();const t=$('#lvType').value;if(!v)return;
+  if(lvOnline===null)await lvCheck();if(!lvOnline)return toast('Server not running');
+  const jobs=LIVE[t]||[];if(!jobs.length){$('#lvOut').innerHTML='<p class="empty">No live lookups for this type — use Pivots.</p>';return}
+  const q=t==='email'?v.split('@')[1]:v;
+  $('#lvOut').innerHTML=jobs.map(([ep,label])=>`<div class="card" id="lv-${ep}"><h3 style="font-size:20px;margin-bottom:8px">${esc(label)}</h3><p class="empty">Running…</p></div>`).join('');
+  jobs.forEach(async([ep])=>{const box=$('#lv-'+ep);
+    try{const r=await fetch(`/api/${ep}?q=${enc(q)}`);const d=await r.json();
+      if(!r.ok)throw new Error(d.error||r.status);
+      const body=(lvView[ep]||kv)(d);const adds=lvAdds[ep]?lvAdds[ep](d):[];
+      box.innerHTML=box.querySelector('h3').outerHTML+body+`<div class="row" style="margin-top:10px">${adds.length?`<button data-add>Add ${adds.length} to case</button>`:''}<button data-ev>Log to timeline</button></div><details><summary class="small">Raw JSON</summary><pre class="mono" style="max-height:300px;overflow:auto">${esc(JSON.stringify(d,null,2))}</pre></details>`;
+      box.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;snap();
+        if(b.hasAttribute('data-add')){let n=0;adds.forEach(a=>{if(addEnt(a[0],a[1],a[2]))n++});toast(n+' added')}
+        if(b.hasAttribute('data-ev')){st.events.push({id:uid(),date:today(),text:`${ep} lookup on ${q}: ${JSON.stringify(d).slice(0,160)}`});toast('Logged')}
+        save();renderEnts();renderTl()};
+      if(ep==='rdap'&&d.registered){const dt=d.registered.slice(0,10);if(!st.events.some(x=>x.text===`${d.name||q} registered`)){st.events.push({id:uid(),date:dt,text:`${d.name||q} registered`});save();renderTl()}}
+    }catch(err){box.innerHTML=box.querySelector('h3').outerHTML+`<p class="bad">${esc(err.message)}</p>`}})};
+
+// ---- extractor ----
+let exFound=[];
+const refang=s=>s.replace(/hxxp/gi,'http').replace(/\[\.\]|\(\.\)|\{\.\}|\[dot\]/gi,'.').replace(/\[@\]|\[at\]/gi,'@').replace(/\[:\]/g,':');
+const TLDS=/\.(com|net|org|io|co|uk|us|de|ru|cn|info|biz|xyz|top|me|ai|app|dev|gov|edu|mil|ca|au|fr|nl|in|br|jp|online|site|club|live|tech|store|cloud|link|shop|tk|ml|ga|cf|gq|eu|ch|se|no|es|it|pl|be|at|tv|cc|ly|gg|to|sh|ws|biz)$/i;
+const extract=txt=>{txt=refang(txt);const out=new Map();const add=(v,t)=>{v=v.replace(/[.,;:)\]>'"]+$/,'');if(!out.has(v.toLowerCase()))out.set(v.toLowerCase(),{val:v,type:t})};
+  (txt.match(/https?:\/\/[^\s<>"')\]]+/gi)||[]).forEach(u=>add(u,'url'));
+  (txt.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]).forEach(m=>add(m,'email'));
+  (txt.match(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g)||[]).forEach(i=>add(i,'ip'));
+  (txt.match(/\b[a-f0-9]{64}\b|\b[a-f0-9]{40}\b|\b[a-f0-9]{32}\b/gi)||[]).forEach(h=>add(h,'hash'));
+  const emailDomains=[...out.values()].filter(x=>x.type==='email').map(x=>x.val.split('@')[1].toLowerCase());
+  (txt.match(/\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b/gi)||[]).forEach(d=>{if(TLDS.test(d))add(d,'domain')});
+  [...out.values()].filter(x=>x.type==='url').forEach(u=>{try{add(new URL(u.val).hostname,'domain')}catch(e){}});
+  emailDomains.forEach(d=>add(d,'domain'));
+  return[...out.values()].sort((a,b)=>a.type.localeCompare(b.type))};
+$('#exRun').onclick=()=>{exFound=extract($('#exIn').value);$('#exCount').textContent=exFound.length+' found';
+  $('#exOut').innerHTML=exFound.length?`<table><thead><tr><th>Type</th><th>Value</th><th></th></tr></thead><tbody>${exFound.map((x,i)=>`<tr><td><span class="tag" style="--c:${TYPES[x.type][1]}">${TYPES[x.type][0]}</span></td><td class="mono">${esc(x.val)}</td><td><button data-i="${i}" style="min-height:36px;font-size:14px">Add</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nothing found.</p>'};
+$('#exOut').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=exFound[b.dataset.i];snap();if(addEnt(x.val,x.type,'from extractor')){save();renderEnts();b.textContent='Added';b.disabled=true}else toast('Already in case')};
+$('#exAdd').onclick=()=>{snap();let n=0;exFound.forEach(x=>{if(addEnt(x.val,x.type,'from extractor'))n++});save();renderEnts();toast(n+' added')};
+
+// ---- headers ----
+$('#hdRun').onclick=()=>{const raw=$('#hdIn').value.replace(/\r/g,'').replace(/\n[ \t]+/g,' ');
+  const lines=raw.split('\n');const H=[];lines.forEach(l=>{const m=l.match(/^([\w-]+):\s*(.*)$/);if(m)H.push([m[1].toLowerCase(),m[2]])});
+  const g=k=>H.filter(h=>h[0]===k).map(h=>h[1]);const one=k=>g(k)[0]||'';
+  if(!H.length){$('#hdOut').innerHTML='<p class="empty">No headers recognised.</p>';return}
+  const addr=s=>((s.match(/<([^>]+)>/)||[])[1]||s).trim().toLowerCase();const dom=s=>(addr(s).split('@')[1]||'').replace(/>$/,'');
+  const from=one('from'),rp=one('return-path'),rt=one('reply-to');
+  const auth=g('authentication-results').join(' ')+' '+g('received-spf').join(' ');
+  const res=k=>{const m=auth.match(new RegExp(k+'=(\\w+)','i'));return m?m[1].toLowerCase():'none'};
+  const cls=v=>v==='pass'?'ok':v==='none'?'warn':'bad';
+  const hops=g('received').reverse().map((r,i)=>{const ip=(r.match(/\[((?:\d{1,3}\.){3}\d{1,3}|[0-9a-f:]+)\]/i)||[])[1]||'';const fr=(r.match(/from\s+(\S+)/i)||[])[1]||'';const by=(r.match(/by\s+(\S+)/i)||[])[1]||'';const dt=(r.split(';').pop()||'').trim();return{i:i+1,fr,ip,by,dt}});
+  const flags=[];
+  if(rp&&from&&dom(rp)!==dom(from))flags.push(`Return-Path domain <b>${esc(dom(rp))}</b> differs from From domain <b>${esc(dom(from))}</b>`);
+  if(rt&&from&&dom(rt)!==dom(from))flags.push(`Reply-To domain <b>${esc(dom(rt))}</b> differs from From domain — common in phishing/BEC`);
+  ['spf','dkim','dmarc'].forEach(k=>{if(res(k)!=='pass')flags.push(`${k.toUpperCase()} result is <b>${esc(res(k))}</b>`)});
+  const ips=[...new Set(hops.map(h=>h.ip).filter(Boolean))];
+  $('#hdOut').innerHTML=`<div class="grid2"><div class="card"><h3 style="font-size:20px;margin-bottom:8px">Sender</h3><table><tbody>
+   ${[['From',from],['Return-Path',rp],['Reply-To',rt],['Subject',one('subject')],['Date',one('date')],['Message-ID',one('message-id')],['X-Mailer',one('x-mailer')||one('user-agent')],['X-Originating-IP',one('x-originating-ip')]].filter(r=>r[1]).map(r=>`<tr><th>${r[0]}</th><td class="mono">${esc(r[1])}</td></tr>`).join('')}
+   </tbody></table></div><div class="card"><h3 style="font-size:20px;margin-bottom:8px">Authentication</h3>
+   <p>${['spf','dkim','dmarc'].map(k=>`${k.toUpperCase()}: <span class="${cls(res(k))}">${esc(res(k))}</span>`).join(' · ')}</p>
+   ${flags.length?'<ul>'+flags.map(f=>`<li>${f}</li>`).join('')+'</ul>':'<p class="ok">No mismatches found.</p>'}
+   ${ips.length?`<p><button id="hdAdd">Add ${ips.length} hop IP${ips.length>1?'s':''} + sender domain to case</button></p>`:''}</div></div>
+   <h3 style="font-size:20px;margin:18px 0 8px">Hop path (origin first)</h3><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>From host</th><th>IP</th><th>By</th><th>Timestamp</th></tr></thead><tbody>${hops.map(h=>`<tr><td>${h.i}</td><td class="mono">${esc(h.fr)}</td><td class="mono">${esc(h.ip)}</td><td class="mono">${esc(h.by)}</td><td>${esc(h.dt)}</td></tr>`).join('')}</tbody></table></div>`;
+  const b=$('#hdAdd');if(b)b.onclick=()=>{snap();ips.forEach(ip=>addEnt(ip,'ip','email hop'));if(dom(from))addEnt(dom(from),'domain','email sender domain');save();renderEnts();toast('Added')}};
+
+// ---- files ----
+const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+const handleFile=async f=>{if(!f)return;$('#fileOut').innerHTML='<p class="empty">Reading…</p>';
+  const buf=await f.arrayBuffer();let s256='',s1='';
+  try{s256=hex(await crypto.subtle.digest('SHA-256',buf));s1=hex(await crypto.subtle.digest('SHA-1',buf))}catch(e){}
+  let ex=null,gps=null;
+  if(window.exifr&&/^image\//.test(f.type)){try{ex=await exifr.parse(buf,{tiff:true,exif:true,gps:true,xmp:true,iptc:true});gps=await exifr.gps(buf)}catch(e){}}
+  const head=hex(buf.slice(0,8)).match(/../g).join(' ');
+  const rows=[['Name',f.name],['Size',f.size.toLocaleString()+' bytes'],['MIME',f.type||'unknown'],['Modified',new Date(f.lastModified).toLocaleString()],['Magic bytes',head],['SHA-256',s256],['SHA-1',s1]];
+  const fmt=v=>v instanceof Date?v.toLocaleString():typeof v==='object'?JSON.stringify(v):String(v);
+  const exRows=ex?Object.entries(ex).filter(([k,v])=>v!=null&&!(v instanceof Uint8Array)&&String(fmt(v)).length<300):[];
+  const mapUrl=gps?`https://www.openstreetmap.org/?mlat=${gps.latitude}&mlon=${gps.longitude}#map=16/${gps.latitude}/${gps.longitude}`:'';
+  $('#fileOut').innerHTML=`<div class="card"><table><tbody>${rows.map(r=>`<tr><th>${r[0]}</th><td class="mono">${esc(r[1])}</td></tr>`).join('')}</tbody></table>
+   <div class="row" style="margin-top:10px">${s256?'<button id="fAdd">Add SHA-256 to case</button>':''}${s256?`<a href="https://www.virustotal.com/gui/file/${s256}" target="_blank" rel="noopener noreferrer">Look up on VirusTotal</a>`:''}</div></div>
+   ${gps?`<div class="card" style="margin-top:14px;border-left:6px solid var(--red)"><h3 style="font-size:20px">GPS found</h3><p class="mono">${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)}</p><a href="${esc(mapUrl)}" target="_blank" rel="noopener noreferrer">Open in OpenStreetMap</a></div>`:''}
+   ${/^image\//.test(f.type)?`<h3 style="font-size:20px;margin:18px 0 8px">EXIF / XMP / IPTC (${exRows.length} fields)</h3>${exRows.length?`<div class="scroll"><table><tbody>${exRows.map(([k,v])=>`<tr><th>${esc(k)}</th><td class="mono">${esc(fmt(v))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No metadata — likely stripped (most social platforms remove it).</p>'}`:''}`;
+  const b=$('#fAdd');if(b)b.onclick=()=>{snap();addEnt(s256,'hash','file: '+f.name);save();renderEnts();toast('Added')}};
+$('#fileIn').onchange=e=>handleFile(e.target.files[0]);
+const dz=$('#drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');handleFile(e.dataTransfer.files[0])};
+
+// ---- decoder ----
+const b64d=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/').replace(/\s/g,''));return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)))};
+const b64e=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const OPS=[['Base64 decode',b64d],['Base64 encode',b64e],['URL decode',s=>decodeURIComponent(s.replace(/\+/g,' '))],['URL encode',encodeURIComponent],['Hex → text',s=>new TextDecoder().decode(Uint8Array.from(s.replace(/[^0-9a-f]/gi,'').match(/../g)||[],h=>parseInt(h,16)))],['Text → hex',s=>hex(new TextEncoder().encode(s))],['ROT13',s=>s.replace(/[a-z]/gi,c=>String.fromCharCode((c<='Z'?90:122)>=(c=c.charCodeAt(0)+13)?c:c-26))],['Defang',s=>s.replace(/http/gi,'hxxp').replace(/\./g,'[.]').replace(/@/g,'[@]')],['Refang',refang],['JWT decode',s=>s.split('.').slice(0,2).map(p=>JSON.stringify(JSON.parse(b64d(p)),null,2)).join('\n\n')],['Unix time → date',s=>new Date((+s<1e12?+s*1000:+s)).toString()],['Reverse',s=>[...s].reverse().join('')]];
+$('#dcBtns').innerHTML=OPS.map((o,i)=>`<button data-op="${i}">${o[0]}</button>`).join('');
+$('#dcBtns').onclick=e=>{const b=e.target.closest('button');if(!b)return;try{$('#dcOut').value=OPS[b.dataset.op][1]($('#dcIn').value)}catch(err){$('#dcOut').value='Error: '+err.message}};
+$('#dcSwap').onclick=()=>{$('#dcIn').value=$('#dcOut').value;$('#dcOut').value=''};
+$('#dcCopy').onclick=()=>copy($('#dcOut').value);
+
+// ---- dorks ----
+const DORKS=[['Subdomains','site:*.{t} -www'],['Documents','site:{t} (filetype:pdf OR filetype:docx OR filetype:xlsx OR filetype:pptx)'],['Config & env files','site:{t} (ext:env OR ext:ini OR ext:conf OR ext:yml OR ext:cfg)'],['Logs & backups','site:{t} (ext:log OR ext:bak OR ext:old OR ext:sql)'],['Directory listings','site:{t} intitle:"index of"'],['Login pages','site:{t} (inurl:login OR inurl:signin OR inurl:admin)'],['Exposed on paste sites','"{t}" site:pastebin.com OR site:ghostbin.com'],['Code mentions','"{t}" site:github.com OR site:gitlab.com'],['Cloud buckets','"{t}" site:s3.amazonaws.com OR site:blob.core.windows.net OR site:storage.googleapis.com'],['Error pages','site:{t} ("sql syntax" OR "stack trace" OR "warning:")'],['Trello / Notion leaks','"{t}" site:trello.com OR site:notion.site'],['Mentions excluding own site','"{t}" -site:{t}']];
+const dkRender=()=>{const t=$('#dkT').value.trim();if(!t){$('#dkOut').innerHTML='<p class="empty">Enter a target.</p>';return}
+  $('#dkOut').innerHTML=DORKS.map(([n,q])=>{const qq=q.replaceAll('{t}',t);return`<a href="https://www.google.com/search?q=${enc(qq)}" target="_blank" rel="noopener noreferrer" style="--c:var(--amber)">${esc(n)}<small class="mono">${esc(qq)}</small></a>`}).join('')};
+$('#dkT').oninput=dkRender;
+
+// ---- report ----
+const report=()=>{const by={};st.ents.forEach(e=>(by[e.type]=by[e.type]||[]).push(e));
+  return`# OSINT report — ${st.name||'Untitled case'}\n\nGenerated: ${new Date().toLocaleString()}\nScope / authorisation: ${st.scope||'(not recorded)'}\n\n## Entities (${st.ents.length})\n`+
+  Object.keys(TYPES).filter(t=>by[t]).map(t=>`\n### ${TYPES[t][0]}\n`+by[t].map(e=>`- \`${e.val}\`${e.note?' — '+e.note:''}`).join('\n')).join('\n')+
+  `\n\n## Timeline\n`+([...st.events].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`- **${x.date}** — ${x.text}`).join('\n')||'(none)')+
+  `\n\n## Notes\n${st.notes||'(none)'}\n`};
+const rpRender=()=>{$('#rpOut').textContent=report()};
+$('#rpCopy').onclick=()=>copy(report());
+$('#bkCopy').onclick=()=>copy(JSON.stringify(st,null,2));
+$('#bkLoad').onclick=()=>{const ta=$('#bkIn');if(ta.style.display==='none'){ta.style.display='block';ta.focus();return}
+  try{const s=JSON.parse(ta.value);if(!Array.isArray(s.ents))throw 0;snap();st={name:s.name||'',scope:s.scope||'',ents:s.ents,events:s.events||[],notes:s.notes||''};save();init();ta.value='';ta.style.display='none';toast('Case restored')}catch(e){toast('Not a valid backup')}};
+let armed=false;$('#reset').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to clear';setTimeout(()=>{armed=false;e.target.textContent='New case'},3000);return}
+  snap();st={name:'',scope:'',ents:[],events:[],notes:''};save();init();armed=false;e.target.textContent='New case';toast('New case — Undo on the Case tab restores')};
+
+const init=()=>{$('#caseName').value=st.name;$('#caseScope').value=st.scope;$('#notes').value=st.notes;renderEnts();renderTl();stats();route();dkRender()};
+init();
+}
+</script>
+</body>
+</html>
