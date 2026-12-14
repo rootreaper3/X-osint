@@ -1,4 +1,4 @@
-.PHONY: help build build-no-cache run run-interactive stop logs clean exec shell env-setup
+.PHONY: lab lab-local help build build-no-cache run run-interactive stop logs clean exec shell env-setup
 
 # Default target
 help:
@@ -15,6 +15,8 @@ help:
 	@echo "Running:"
 	@echo "  make run             - Run container in background"
 	@echo "  make run-interactive - Run container in interactive mode"
+	@echo "  make lab             - Start the web lab at http://localhost:8080"
+	@echo "  make lab-local       - Run the web lab without Docker"
 	@echo ""
 	@echo "Management:"
 	@echo "  make stop            - Stop running container"
@@ -141,3 +143,12 @@ info:
 	@docker volume ls | grep xosint || echo "  No volumes found"
 	@echo ""
 	@docker version --format "Docker Version: {{.Server.Version}}"
+
+
+# Web lab
+lab:
+	docker-compose up -d --build lab
+	@echo "✓ X-osint Lab running at http://localhost:8080"
+
+lab-local:
+	python3 lab/server.py
