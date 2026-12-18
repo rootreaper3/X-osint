@@ -141,7 +141,7 @@ def mail():
             dkim[sel] = recs[0][:120]
     policy = None
     if dmarc:
-        m = re.search(r"p=(\w+)", dmarc[0])
+        m = re.search(r"(?:^|;)\s*p=(\w+)", dmarc[0])  # not the sp= tag
         policy = m.group(1) if m else None
     findings = []
     if not mx:
@@ -203,6 +203,8 @@ def rdap():
 def crtsh():
     name = clean_domain(arg("q"))
     r = S.get("https://crt.sh/", params={"q": f"%.{name}", "output": "json"}, timeout=max(TIMEOUT, 30))
+    if r.status_code == 404:  # crt.sh answers "no certificates" with a 404
+        return {"query": name, "count": 0, "subdomains": [], "issuers": {}, "first_cert": None, "latest_cert": None}
     r.raise_for_status()
     subs, issuers, first, last = set(), {}, None, None
     for c in r.json():
@@ -210,9 +212,11 @@ def crtsh():
             n = n.strip().lower().lstrip("*.")
             if n == name or n.endswith("." + name):
                 subs.add(n)
-        iss = re.search(r"O=([^,]+)", c.get("issuer_name", ""))
+        # O= may be quoted when it contains a comma: O="CLOUDFLARE, INC."
+        iss = re.search(r'(?:^|,\s*)O=(?:"((?:[^"\\]|\\.)*)"|([^,]+))', c.get("issuer_name", ""))
         if iss:
-            issuers[iss.group(1)] = issuers.get(iss.group(1), 0) + 1
+            org = (iss.group(1) or iss.group(2)).strip()
+            issuers[org] = issuers.get(org, 0) + 1
         nb = c.get("not_before")
         if nb:
             first = nb if not first or nb < first else first
@@ -271,12 +275,13 @@ def http():
     url = q if q.startswith(("http://", "https://")) else "https://" + clean_domain(q)
     host = urlparse(url).hostname or ""
     is_public_host(host)
-    chain, cur = [], url
-    for _ in range(8):
+    chain, cur, max_redirects = [], url, 8
+    for hop in range(max_redirects + 1):
         is_public_host(urlparse(cur).hostname or "")
         r = S.get(cur, timeout=TIMEOUT, allow_redirects=False, stream=True)
         chain.append({"url": cur, "status": r.status_code})
-        if r.is_redirect and r.headers.get("location"):
+        # On the last hop keep the response open so final_url is a page we actually fetched
+        if r.is_redirect and r.headers.get("location") and hop < max_redirects:
             cur = requests.compat.urljoin(cur, r.headers["location"])
             r.close()
             continue
@@ -287,6 +292,7 @@ def http():
     gen = re.search(r'<meta[^>]+name=["\']generator["\'][^>]+content=["\']([^"\']+)', body, re.I)
     h = {k.lower(): v for k, v in r.headers.items()}
     return {"query": url, "final_url": cur, "chain": chain, "status": r.status_code,
+            "redirects_truncated": bool(r.is_redirect),
             "title": title.group(1).strip()[:200] if title else None,
             "server": h.get("server"), "powered_by": h.get("x-powered-by"),
             "generator": gen.group(1) if gen else None,
