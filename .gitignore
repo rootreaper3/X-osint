@@ -1,2 +1,4 @@
 .env .disclaimer_accepted
 .disclaimer_accepted
+__pycache__/
+*.py[cod]
